@@ -1,6 +1,6 @@
 import numpy as np
 from dataclasses import dataclass
-from src.utils.zero_curve import ZeroCurve
+from src.financial_utils.zero_curve import ZeroCurve
 
 @dataclass
 class Bond:

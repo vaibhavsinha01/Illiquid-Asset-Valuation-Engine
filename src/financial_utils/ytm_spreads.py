@@ -1,7 +1,7 @@
 
 import numpy as np
 from scipy.optimize import brentq
-from src.utils.cash_flow_discounting import bond_price
+from src.financial_utils.cash_flow_discounting import bond_price
 
 def price_from_ytm(bond, ytm):
     times, cashflows = bond.generate_cashflows()

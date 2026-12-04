@@ -1,8 +1,8 @@
 
 from pathlib import Path
 
-from src.utils.zero_curve import ZeroCurve
-from src.utils.cash_flow_discounting import Bond, bond_price
+from src.financial_utils.zero_curve import ZeroCurve
+from src.financial_utils.cash_flow_discounting import Bond, bond_price
 from src.stress_simulation.monte_carlo import MonteCarloRegimeSimulator
 from src.tests.scenario import (
     stress_test_bond,

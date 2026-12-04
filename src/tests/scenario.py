@@ -1,9 +1,9 @@
 
 import numpy as np
 
-from src.utils.zero_curve import ZeroCurve
-from src.utils.cash_flow_discounting import Bond
-from src.utils.cash_flow_discounting import bond_price
+from src.financial_utils.zero_curve import ZeroCurve
+from src.financial_utils.cash_flow_discounting import Bond
+from src.financial_utils.cash_flow_discounting import bond_price
 
 
 def stress_test_bond(bond, curve, scenarios):
