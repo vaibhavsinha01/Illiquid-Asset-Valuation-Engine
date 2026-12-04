@@ -3,7 +3,6 @@ import numpy as np
 from dataclasses import dataclass
 from scipy.interpolate import interp1d
 
-
 @dataclass
 class ZeroCurve:
     tenors: np.ndarray
@@ -69,6 +68,5 @@ if __name__ == "__main__":
     tenors=[0.25, 0.5, 1, 2, 5, 10],
     zero_rates=[0.035, 0.037, 0.04, 0.042, 0.045, 0.047]
 )
-
     print(curve.discount_factor(5))
     print(curve.forward_rate(1, 5))

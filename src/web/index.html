@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Yubi — Bond Analytics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#0b1016; --panel:#121a24; --line:#243041; --ink:#e8eef6; --muted:#8fa3b8;
+  --accent:#2dd4bf; --warn:#f59e0b; --danger:#fb7185; --ok:#86efac;
+}
+*{box-sizing:border-box} html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"IBM Plex Sans",system-ui,sans-serif;min-height:100%}
+body{background:
+  radial-gradient(900px 480px at 12% -10%,rgba(45,212,191,.16),transparent 55%),
+  radial-gradient(700px 420px at 90% 0%,rgba(251,113,133,.08),transparent 50%),
+  linear-gradient(180deg,#0b1016 0%,#0e1620 100%)}
+.wrap{max-width:1120px;margin:0 auto;padding:28px 20px 64px}
+.hero{display:grid;gap:10px;margin-bottom:28px}
+.brand{font-family:Fraunces,Georgia,serif;font-size:clamp(2.4rem,5vw,3.4rem);letter-spacing:-.03em;margin:0}
+.brand span{color:var(--accent)}
+.lead{color:var(--muted);max-width:42rem;line-height:1.55;margin:0;font-size:1.05rem}
+.grid{display:grid;grid-template-columns:340px 1fr;gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:rgba(18,26,36,.92);border:1px solid var(--line);border-radius:18px;padding:18px}
+label{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:10px 0 4px}
+input{width:100%;background:#0b121b;border:1px solid var(--line);border-radius:10px;color:var(--ink);
+  padding:10px 12px;font:inherit}
+input:focus{outline:1px solid var(--accent);border-color:var(--accent)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{margin-top:16px;width:100%;border:0;border-radius:12px;padding:12px 14px;font:600 1rem inherit;
+  background:linear-gradient(135deg,#2dd4bf,#14b8a6);color:#042f2e;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:700px){.metrics{grid-template-columns:1fr 1fr}}
+.metric{padding:14px;border-radius:14px;background:#0d1520;border:1px solid var(--line)}
+.metric b{display:block;font-family:Fraunces,serif;font-size:1.35rem;margin-top:4px}
+.metric span{color:var(--muted);font-size:.75rem;letter-spacing:.06em;text-transform:uppercase}
+.section{margin-top:16px}
+h2{font-family:Fraunces,serif;font-size:1.25rem;margin:0 0 10px;font-weight:600}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.charts{grid-template-columns:1fr}}
+.charts img{width:100%;border-radius:12px;border:1px solid var(--line);background:#0f1419}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:500;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;background:#132032;color:var(--accent);border:1px solid #1f3a3a}
+.warn{color:var(--warn);font-size:.85rem}
+.err{color:var(--danger)}
+.footer{margin-top:18px;color:var(--muted);font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1 class="brand">Yubi <span>Labs</span></h1>
+    <p class="lead">Integrated bond pricing, risk, stress, Monte Carlo, credit, matching and relative-value valuation — one run.</p>
+  </header>
+  <div class="grid">
+    <aside class="card">
+      <h2>Bond inputs</h2>
+      <div class="row">
+        <div><label>Face</label><input id="face" type="number" value="1000"/></div>
+        <div><label>Coupon (dec)</label><input id="coupon" type="number" step="0.001" value="0.06"/></div>
+      </div>
+      <div class="row">
+        <div><label>Maturity (y)</label><input id="mat" type="number" step="0.25" value="5"/></div>
+        <div><label>Freq</label><input id="freq" type="number" value="2"/></div>
+      </div>
+      <div class="row">
+        <div><label>Credit spread</label><input id="spread" type="number" step="0.001" value="0.015"/></div>
+        <div><label>Market price</label><input id="mkt" type="number" step="0.01" placeholder="optional"/></div>
+      </div>
+      <div class="row">
+        <div><label>PD</label><input id="pd" type="number" step="0.001" value="0.02"/></div>
+        <div><label>LGD</label><input id="lgd" type="number" step="0.01" value="0.45"/></div>
+      </div>
+      <button id="run">Run full analytics</button>
+      <p class="footer" id="status">Ready · curve + engines loaded</p>
+    </aside>
+    <main>
+      <section class="card">
+        <div class="metrics" id="metrics">
+          <div class="metric"><span>Price</span><b>—</b></div>
+          <div class="metric"><span>DV01</span><b>—</b></div>
+          <div class="metric"><span>Duration</span><b>—</b></div>
+          <div class="metric"><span>Convexity</span><b>—</b></div>
+        </div>
+      </section>
+      <section class="card section">
+        <h2>Scenario &amp; simulation</h2>
+        <div class="charts">
+          <img id="c1" alt="distribution"/>
+          <img id="c2" alt="stress"/>
+        </div>
+        <div class="section" id="mc"></div>
+      </section>
+      <section class="card section">
+        <h2>Credit · matching · valuation</h2>
+        <div id="extra"></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const n = v => Number(v);
+const fmt = (x, d=4) => x==null || Number.isNaN(x) ? "—" : Number(x).toFixed(d);
+
+$("run").onclick = async () => {
+  const btn = $("run"); btn.disabled = true; $("status").textContent = "Running engines…";
+  const body = {
+    bond: {face_value:n($("face").value), coupon_rate:n($("coupon").value), maturity:n($("mat").value),
+           frequency:n($("freq").value), spread:n($("spread").value)},
+    market_price: $("mkt").value === "" ? null : n($("mkt").value),
+    pd:n($("pd").value), lgd:n($("lgd").value), n_sims:400, steps:63
+  };
+  try {
+    const r = await fetch("/api/analyze", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    $("metrics").innerHTML = [
+      ["Price", d.price], ["DV01", d.risk.dv01], ["Duration", d.risk.modified_duration], ["Convexity", d.risk.convexity]
+    ].map(([k,v]) => `<div class="metric"><span>${k}</span><b>${fmt(v)}</b></div>`).join("");
+    $("c1").src = "data:image/png;base64," + d.charts.distribution;
+    $("c2").src = "data:image/png;base64," + d.charts.stress;
+    const m = d.monte_carlo;
+    $("mc").innerHTML = `<table><tr><th>Mean</th><th>Std</th><th>P5</th><th>P50</th><th>P95</th></tr>
+      <tr><td>${fmt(m.mean_price)}</td><td>${fmt(m.std_price)}</td><td>${fmt(m.p05)}</td><td>${fmt(m.p50)}</td><td>${fmt(m.p95)}</td></tr></table>
+      <p class="footer">YTM ${fmt(d.ytm,5)} · Z-spread ${fmt(d.z_spread,5)}</p>`;
+    const matches = (d.matching.matches||[]).map(x =>
+      `<tr><td>${x.bond_id}</td><td>${x.matching_level}</td><td>${x.structural_similarity}</td><td>${fmt(x.trade_reliability,3)}</td></tr>`).join("") ||
+      `<tr><td colspan="4">No matches</td></tr>`;
+    const point = d.valuation.point || {};
+    $("extra").innerHTML = `
+      <p><span class="pill">EL ${fmt(d.credit.expected_loss,2)}</span>
+         <span class="pill">spread PD ${fmt(d.credit.spread_implied_pd,4)}</span>
+         <span class="pill">val ${d.valuation.status}</span>
+         ${point.price!=null?`<span class="pill">RV price ${fmt(point.price)}</span>`:""}</p>
+      <table><tr><th>Comp</th><th>Level</th><th>Similarity</th><th>Reliability</th></tr>${matches}</table>
+      ${(d.valuation.warnings||[]).map(w=>`<p class="warn">${w}</p>`).join("")}`;
+    $("status").textContent = "Done · all modules responded";
+  } catch (e) {
+    $("status").innerHTML = `<span class="err">${e.message}</span>`;
+  } finally { btn.disabled = false; }
+};
+</script>
+</body>
+</html>

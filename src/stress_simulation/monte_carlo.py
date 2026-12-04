@@ -105,20 +105,11 @@ class MonteCarloRegimeSimulator:
 
 if __name__ == "__main__":
     transition_matrix = [
-    [0.90, 0.09, 0.01],
-    [0.20, 0.70, 0.10],
-    [0.10, 0.30, 0.60]
-]
-
-simulator = MonteCarloRegimeSimulator(
-    transition_matrix,
-    seed=42
-)
-
-results = simulator.simulate_market_paths(
-    n_simulations=1000,
-    steps=252
-)
-
-print(results["rates"].shape)
-print(results["spreads"].shape)
+        [0.90, 0.09, 0.01],
+        [0.20, 0.70, 0.10],
+        [0.10, 0.30, 0.60],
+    ]
+    simulator = MonteCarloRegimeSimulator(transition_matrix, seed=42)
+    results = simulator.simulate_market_paths(n_simulations=1000, steps=252)
+    print(results["rates"].shape)
+    print(results["spreads"].shape)

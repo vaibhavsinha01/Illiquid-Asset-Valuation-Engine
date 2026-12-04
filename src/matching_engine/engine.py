@@ -5,8 +5,8 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
-    from financials.financial_metrics import to_number
-except ImportError:  # fallback when run outside src/
+    from src.financials.financial_metrics import to_number
+except ImportError:
     def to_number(v):
         try:
             x = float(v)
