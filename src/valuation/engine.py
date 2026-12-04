@@ -120,6 +120,14 @@ def fit_betas(deltas_list, y, alpha: float = 1.0) -> np.ndarray:
     return np.linalg.solve(X.T @ X + alpha * np.eye(X.shape[1]), X.T @ y)
 
 
+def blend_weights(n_eff: float, sigma_bps: float, n_comps: int, min_comps: int) -> Dict[str, float]:
+    """Peer weight rises with effective comps / low uncertainty; else lean on DCF."""
+    cov = min(n_eff / max(min_comps, 1), 1.0) * min(n_comps / max(min_comps, 1), 1.0)
+    conf = 1.0 / (1.0 + max(sigma_bps, 0.0) / 100.0)
+    w_peer = float(np.clip(0.5 * cov + 0.5 * conf, 0.15, 0.85))
+    return {"peer": w_peer, "dcf": 1.0 - w_peer, "coverage": cov, "confidence": conf}
+
+
 class ValuationEngine:
     def __init__(self, curve, cfg: Optional[ValuationConfig] = None,
                  match_cfg: Optional[MatchConfig] = None,
@@ -158,13 +166,18 @@ class ValuationEngine:
         s, half = est["spread"], q * est["sigma"]
         curve = curve_at(self.curve, vdate)
         price = lambda sp: bond_price(bond, curve, sp)
+        peer_px, dcf_px = price(s), price(0.0)
+        w = blend_weights(est["n_eff"], est["sigma"] * 1e4, len(comps), cfg.min_comparables)
+        blended = w["peer"] * peer_px + w["dcf"] * dcf_px
         try:
-            ytm = calculate_ytm(bond, price(s)) * 100
+            ytm = calculate_ytm(bond, blended) * 100
         except ValueError:
             ytm = None
         out.update({
             "status": "success",
-            "point": {"spread_bps": s * 1e4, "price": price(s), "ytm_pct": ytm},
+            "point": {"spread_bps": s * 1e4, "price": blended, "peer_price": peer_px,
+                      "dcf_price": dcf_px, "ytm_pct": ytm},
+            "blend": w,
             "interval": {"spread_bps": [(s - half) * 1e4, (s + half) * 1e4],
                          "price": [price(s + half), price(s - half)],
                          "calibrated": calibrated, "multiplier": q},
@@ -173,8 +186,8 @@ class ValuationEngine:
             "stress": {f"{b:+d}bps": bond_price(bond, curve.parallel_shift(b / 1e4), s)
                        for b in cfg.stress_shifts_bps},
             "comparables": [{"bond_id": c["bond_id"], "spread_bps": c["spread"] * 1e4,
-                             "age_days": c["age_days"], "weight": w}
-                            for c, w in zip(comps, est["weights"])],
+                             "age_days": c["age_days"], "weight": wt}
+                            for c, wt in zip(comps, est["weights"])],
         })
         if not calibrated:
             out["warnings"].append("interval uses a normal quantile, not conformal calibration")
