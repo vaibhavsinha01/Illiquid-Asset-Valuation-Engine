@@ -97,23 +97,6 @@ class CallableBondTree:
         return float(values[0])
 
 if __name__ == "__main__":
-    tree = CallableBondTree(
-    face_value=1000,
-    coupon_rate=0.07,
-    maturity=5,
-    frequency=2,
-    initial_rate=0.04,
-    rate_volatility=0.01
-)
-
-non_callable_price = tree.price()
-
-callable_price = tree.price(
-    call_schedule={
-        6: 1000,
-        8: 1000
-    }
-)
-
-print("Non-callable:", non_callable_price)
-print("Callable:", callable_price)
+    tree = CallableBondTree(1000, 0.07, 5, 2, 0.04, 0.01)
+    print("Non-callable:", tree.price())
+    print("Callable:", tree.price(call_schedule={6: 1000, 8: 1000}))
