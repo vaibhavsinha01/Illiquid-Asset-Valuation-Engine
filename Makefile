@@ -1,9 +1,10 @@
 .PHONY: install run test web docker-run clean
 
 install:
-	pip install -r requirements.txt
+	python -m pip install --no-cache-dir pip==24.3.1
+	python -m pip install --no-cache-dir -r requirements.txt
 
-# One-command E2E: synthetic data → walk-forward eval → outputs/benchmarks.json (<3 min)
+# One-command E2E: synthetic data → chronological eval → outputs/benchmarks.json (<3 min)
 run: install
 	python -m src.eval.run
 

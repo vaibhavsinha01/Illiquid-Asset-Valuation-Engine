@@ -6,11 +6,14 @@ import pytest
 
 from src.data_pipeline.synthetic import default_curve, make_universe
 from src.financial_utils.cash_flow_discounting import Bond, bond_price
+from src.financial_utils.ytm_spreads import calculate_z_spread
 from src.financial_utils.zero_curve import ZeroCurve
 from src.matching_engine.engine import BondMatchingEngine, MatchConfig
 from src.valuation.engine import ValuationEngine
-from src.valuation.backtest import _partition_by_date
+from src.valuation.backtest import _partition_by_date, build_events
 from src.valuation.uncertainty import staleness_multiplier
+from src.data_pipeline.synthetic import synthetic_price
+from src.eval.market_validation import validate_peer_sample, validate_sample
 
 
 def test_staleness_monotone():
@@ -70,3 +73,74 @@ def test_backtest_partitions_keep_dates_disjoint():
     assert dates[0].isdisjoint(dates[1]) and dates[1].isdisjoint(dates[2])
     assert dates[0].isdisjoint(dates[2])
     assert len(train) + len(calibration) + len(test) == len(events)
+
+
+def test_synthetic_price_roundtrips_known_z_spread():
+    curve = default_curve()
+    td, maturity, spread = date(2026, 1, 1), date(2031, 1, 1), 0.0175
+    price = synthetic_price(8.25, maturity, td, spread, curve)
+    recovered = calculate_z_spread(Bond(100, 0.0825, (maturity - td).days / 365.25, 2),
+                                   price, curve)
+    assert recovered == pytest.approx(spread, abs=1e-9)
+
+
+def test_synthetic_first_trade_is_a_cold_start_backtest_event():
+    bonds, trades, curve, _ = make_universe(n_bonds=12, seed=7)
+    events = build_events(bonds, trades, curve, MatchConfig(require_trades=True))
+    cold_events = [e for e in events if e["bond_id"].startswith("FIRST")]
+    assert len(cold_events) == 3
+    assert all(e["cold_start"] and len(e["comps"]) >= 2 for e in cold_events)
+
+
+def test_no_peer_and_unknown_currency_return_clear_status():
+    bonds, _, _, meta = make_universe(n_bonds=8, seed=8)
+    engine = BondMatchingEngine()
+    no_peer = engine.find_comparable_bonds(bonds[0], [], [], meta["asof"])
+    assert no_peer["status"] == "insufficient_comparables"
+    assert "no historical bonds supplied" in no_peer["warnings"]
+    unknown = {**bonds[0], "currency": None}
+    result = engine.find_comparable_bonds(unknown, bonds[1:], [], meta["asof"])
+    assert result["status"] == "insufficient_comparables"
+    assert any("currency missing" in w for w in result["warnings"])
+
+
+def test_currency_mismatch_and_future_trade_are_rejected():
+    bonds, trades, _, meta = make_universe(n_bonds=8, seed=9)
+    target, candidate = bonds[0], bonds[1]
+    m = BondMatchingEngine(MatchConfig(require_trades=True))
+    wrong_ccy = {**candidate, "currency": "USD"}
+    result = m.find_comparable_bonds(target, [wrong_ccy], trades, meta["asof"])
+    assert "currency_mismatch" in str(result["warnings"])
+    future = [{"bond_id": candidate["bond_id"],
+               "trade_date": (date.fromisoformat(meta["asof"]) + timedelta(days=1)).isoformat(),
+               "clean_price": 100, "trade_currency": "INR"}]
+    result = m.find_comparable_bonds(target, [candidate], future, meta["asof"])
+    assert "no_usable_trades" in str(result["warnings"])
+
+    wrong_structure = {**candidate, "coupon_type": "floating"}
+    result = m.find_comparable_bonds(target, [wrong_structure], trades, meta["asof"])
+    assert "coupon_structure_incompatible" in str(result["warnings"])
+
+
+def test_missing_coupon_or_maturity_returns_status_instead_of_crashing():
+    bonds, trades, curve, meta = make_universe(n_bonds=12, seed=10)
+    malformed = {**bonds[0], "coupon_rate": None, "maturity_date": None}
+    result = ValuationEngine(curve).value_bond(malformed, bonds[1:], trades, meta["asof"])
+    assert result["status"] == "insufficient_comparables"
+    assert any("coupon/maturity missing" in w for w in result["warnings"])
+
+
+def test_user_supplied_market_sample_runs_lagged_markout():
+    result = validate_sample()
+    assert result["status"] == "ok"
+    assert result["usable_rows"] == 33 and result["n_isins"] == 3
+    assert result["price_markout"]["n"] == 30
+    assert np.isfinite(result["price_markout"]["carry_mae_points"])
+
+
+def test_combined_market_sample_runs_asof_peer_backtest():
+    result = validate_peer_sample()
+    assert result["status"] == "ok"
+    assert result["n_isins"] == 3 and result["n_observations"] == 33
+    assert result["n_test_events"] > 0
+    assert result["mae_bps"] < result["baseline_mae_bps"]

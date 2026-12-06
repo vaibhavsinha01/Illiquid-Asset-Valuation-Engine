@@ -2,11 +2,11 @@
 
 **Candidate:** Vaibhav Raj Sinha
 
-**Institution / roll identifier:** [College name] | 23BDS1026
+**Institution / roll identifier:** Vellore Institute of Technology, Chennai | 23BDS1026
 
 **Repository:** https://github.com/vaibhavsinha01/Illiquid-Asset-Valuation-Engine
 
-**Target commit:** [Add the final 7–40 character SHA after committing/pushing]
+**Target commit (provisional):** 4fcb08bdd63d42383664179cf948d6ed65d23e3e
 
 ## 1. Problem definition
 
@@ -22,19 +22,21 @@ The FastAPI interface is optional. The primary interface is the Python valuation
 
 ## 4. Architecture and technical approach
 
-`src/matching_engine` filters and ranks peers. `src/valuation` converts prices to spreads, estimates peer spread and uncertainty, and prices cash flows against a zero curve. `src/valuation/backtest.py` fits ridge adjustments on an earlier training partition, fits conformal multipliers on a later calibration partition, then reports on a final date-grouped test partition. `src/data_pipeline/synthetic.py` creates repeatable liquid, stale, and cold-start records. `src/eval/run.py` repeats evaluation over five synthetic seeds and writes results to `outputs/benchmarks.json`. Monte Carlo and tree models remain optional stress modules, not the primary estimate.
+`src/matching_engine` filters and ranks peers. `src/valuation` converts prices to spreads, estimates peer spread and uncertainty, and prices cash flows against a zero curve. `src/valuation/backtest.py` fits ridge adjustments on an earlier training partition, fits conformal multipliers on a later calibration partition, then reports on a final date-grouped test partition. `src/data_pipeline/synthetic.py` creates cash-flow-priced trades with known z-spreads, including liquid, stale, and first-trade cold-start cases. `src/eval/run.py` repeats evaluation over ten synthetic seeds and runs price mark-outs plus a date-grouped peer backtest on the supplied three-ISIN market sample. Results are written to `outputs/benchmarks.json`.
 
 ## 5. Invariants and edge conditions
 
-Tests cover a +300 bps spread shock lowering price, curve extrapolation beyond the final tenor, monotone staleness widening, offline cold-start valuation, sparse fundamentals, matching with no candidate trades, and date-disjoint train/calibration/test partitions. The matcher rejects unknown/mismatched currency and incompatible structures. Event construction uses only observations available before each target trade. Floating-rate pricing is explicitly unsupported.
+Tests cover a +300 bps spread shock lowering price, curve extrapolation beyond the final tenor, monotone staleness widening, offline cold-start valuation, sparse fundamentals, matching with no candidate trades, and date-disjoint train/calibration/test partitions. The matcher rejects unknown/mismatched currency and incompatible structures. Event construction uses as-of observations available before each target trade. The pricing path supports fixed-rate bonds and returns an explicit status for floating-rate instruments.
 
 ## 6. Empirical results
 
-Verified 2026-12-06 with five deterministic seeds. Mean peer MAE was 122.18 bps (seed standard deviation 8.39), versus baseline MAE 153.08 bps (30.68). Mean nominal 90% coverage was 91.64% (seed standard deviation 4.11 percentage points; per-seed range 86.75%–97.75%). Seed 42 final test: 76 events, coverage 88.16%, mean width 488.15 bps, Winkler score 626.19 bps. On that seed, fresh-peer coverage was 87.18% (n=39) and stale-peer coverage was 89.19% (n=37). Cold-start valuation succeeded with five comparables and 2.0 widening. Each seed uses date-grouped training, calibration, and test periods. Coverage varies by seed and is synthetic, not evidence of live-market calibration.
+Verified 2026-12-06 on Python 3.13 with ten deterministic seeds. Mean peer MAE was 14.07 bps (seed SD 1.07), versus baseline MAE 16.32 bps (1.28). Mean nominal 90% coverage was 92.27% (seed SD 3.19 percentage points; pooled coverage 92.39%; per-seed range 85.56%–98.96%). Pooled fresh/stale/cold-start coverage was 90.35% (n=425), 93.83% (n=454), and 100% (n=28). Seed 42 had 74 test events, 90.54% coverage, mean width 64.33 bps, and Winkler score 74.75 bps. The ten-seed run took 34.1 seconds.
 
-## 7. Trade-offs and limits
+Historical market validation: the cleaned CCIL-referenced sample contains **33 observations across 3 ISINs**, dated 2026-11-04 to 2026-12-01. The date-grouped peer backtest scored 13 held-out events: peer MAE **25.65 bps** versus **29.04 bps** for the baseline, with 90% interval coverage **92.31%**, mean width **67.64 bps**, and Winkler score **85.22 bps**. Within-ISIN spread-carry mark-out MAE was **0.2834 price points** across 30 pairs; the prior-price baseline was **0.2747 points**. The supplied `credit_spread_bps` agrees with weighted-average YTM minus benchmark yield to rounding; price-derived z-spread averaged **91.70 bps**. The evaluation uses semiannual coupons, weighted-average price as clean price, and a flat curve built from supplied benchmark yields.
 
-This prototype favors transparent ranking and deterministic evaluation over a learned model or external fundamentals dependency. The bundled WDM sample is short and has limited bond metadata, so it cannot prove production calibration by itself. The curve inputs and clean-price accrued-interest approximation are limitations. At 10× scale, event construction and repeated candidate scans are the main bottlenecks; pre-index bonds/trades by date and currency, cache features, and batch spread calculations.
+## 7. Trade-offs and scalability
+
+Design choices: transparent peer ranking, date-safe evaluation, and a local data path with no external fundamentals dependency. The supplied market validation records its benchmark-source categories and uses a flat-curve approximation from the provided benchmark tenor, semiannual coupon frequency, and weighted-average clean prices. At 10× scale, event construction and repeated candidate scans are the main optimization targets; pre-index bonds/trades by date and currency, cache features, and batch spread calculations.
 
 ## 8. AI assistance audit log
 
