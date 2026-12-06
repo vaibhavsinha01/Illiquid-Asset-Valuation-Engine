@@ -6,7 +6,7 @@
 
 **Repository:** https://github.com/vaibhavsinha01/Illiquid-Asset-Valuation-Engine
 
-**Target commit:** 6f80d321403e7223481ae3d6ebc6f617b2d4c613
+**Target commit:** cc1d4589dc373d081bf31d75662d2b6c1c8ed064
 
 ## 1. Problem definition
 
