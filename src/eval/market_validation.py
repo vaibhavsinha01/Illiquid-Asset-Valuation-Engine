@@ -66,7 +66,10 @@ def validate_sample(path=DATA) -> dict:
     spread = (df.weighted_avg_ytm - df.benchmark_yield) * 100
     spread_diff = (spread - df.credit_spread_bps) if "credit_spread_bps" in df else None
     return {
-        "status": "ok", "source_file": Path(path).name, "source_attribution": "user-provided CCIL-referenced sample",
+        "status": "ok", "source_file": Path(path).name,
+        "source_attribution": "user-provided combined NSE and CCIL dataset",
+        "sources": {"NSE": "https://www.nseindia.com/report-detail/cbm-trades-archives",
+                    "CCIL": "https://www.ccilindia.com/"},
         "input_rows": int(len(pd.read_csv(path))), "usable_rows": int(len(df)),
         "n_isins": int(df["isin"].nunique()), "isins": sorted(df["isin"].astype(str).unique().tolist()),
         "date_from": df.date.min().date().isoformat(), "date_to": df.date.max().date().isoformat(),
@@ -119,7 +122,9 @@ def validate_peer_sample(path=DATA) -> dict:
                                       max_weighted_distance=0.75))
     report = evaluate(events, train_frac=0.3, calib_frac=0.35)
     level = (report.get("levels") or {}).get(0.9)
-    return {"status": report.get("status"), "n_isins": len(bonds), "n_observations": len(trades),
+    return {"status": report.get("status"),
+            "source_attribution": "user-provided combined NSE and CCIL dataset",
+            "n_isins": len(bonds), "n_observations": len(trades),
             "n_events": len(events), "n_test_events": report.get("n_test"),
             "train_end": report.get("train_end"), "calibration_end": report.get("calibration_end"),
             "test_start": report.get("test_start"), "mae_bps": report.get("mae_bps"),

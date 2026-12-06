@@ -6,7 +6,7 @@
 
 **Repository:** https://github.com/vaibhavsinha01/Illiquid-Asset-Valuation-Engine
 
-**Target commit (provisional):** 4fcb08bdd63d42383664179cf948d6ed65d23e3e
+**Target commit:** 6f80d321403e7223481ae3d6ebc6f617b2d4c613
 
 ## 1. Problem definition
 
@@ -32,7 +32,7 @@ Tests cover a +300 bps spread shock lowering price, curve extrapolation beyond t
 
 Verified 2026-12-06 on Python 3.13 with ten deterministic seeds. Mean peer MAE was 14.07 bps (seed SD 1.07), versus baseline MAE 16.32 bps (1.28). Mean nominal 90% coverage was 92.27% (seed SD 3.19 percentage points; pooled coverage 92.39%; per-seed range 85.56%–98.96%). Pooled fresh/stale/cold-start coverage was 90.35% (n=425), 93.83% (n=454), and 100% (n=28). Seed 42 had 74 test events, 90.54% coverage, mean width 64.33 bps, and Winkler score 74.75 bps. The ten-seed run took 34.1 seconds.
 
-Historical market validation: the cleaned CCIL-referenced sample contains **33 observations across 3 ISINs**, dated 2026-11-04 to 2026-12-01. The date-grouped peer backtest scored 13 held-out events: peer MAE **25.65 bps** versus **29.04 bps** for the baseline, with 90% interval coverage **92.31%**, mean width **67.64 bps**, and Winkler score **85.22 bps**. Within-ISIN spread-carry mark-out MAE was **0.2834 price points** across 30 pairs; the prior-price baseline was **0.2747 points**. The supplied `credit_spread_bps` agrees with weighted-average YTM minus benchmark yield to rounding; price-derived z-spread averaged **91.70 bps**. The evaluation uses semiannual coupons, weighted-average price as clean price, and a flat curve built from supplied benchmark yields.
+Historical market validation: the cleaned sample combines user-provided [NSE corporate-bond trade data](https://www.nseindia.com/report-detail/cbm-trades-archives) and [CCIL benchmark data](https://www.ccilindia.com/). It contains **33 observations across 3 ISINs**, dated 2026-11-04 to 2026-12-01. The date-grouped peer backtest scored 13 held-out events: peer MAE **25.65 bps** versus **29.04 bps** for the baseline, with 90% interval coverage **92.31%**, mean width **67.64 bps**, and Winkler score **85.22 bps**. Within-ISIN spread-carry mark-out MAE was **0.2834 price points** across 30 pairs; the prior-price baseline was **0.2747 points**. The supplied `credit_spread_bps` agrees with weighted-average YTM minus benchmark yield to rounding; price-derived z-spread averaged **91.70 bps**. The evaluation uses semiannual coupons, weighted-average price as clean price, and a flat curve built from supplied benchmark yields.
 
 ## 7. Trade-offs and scalability
 

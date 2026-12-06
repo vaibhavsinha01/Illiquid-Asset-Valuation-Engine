@@ -27,7 +27,7 @@ make run
 
 Writes `outputs/benchmarks.json` with date-grouped train/calibration/test partitions across ten seeds, baseline and peer MAE, pooled and per-seed conformal coverage/interval scores, fresh/stale/cold-start coverage, and cold-start/sparse matching results. Direct Python evaluation completed in 34 seconds in the current environment.
 
-The report also validates `src/data_pipeline/data/combined_bonds_with_benchmark_clean.csv`, the user-supplied sample referenced to [CCIL](https://www.ccilindia.com/). It runs within-ISIN next-observation price mark-outs and a date-grouped peer backtest across three ISINs, with peer history available before each target date. The benchmark file records actual/interpolated curve sources; the evaluator uses a flat curve from each supplied benchmark tenor.
+The report also validates `src/data_pipeline/data/combined_bonds_with_benchmark_clean.csv`, combining the user-provided [NSE corporate-bond trade data](https://www.nseindia.com/report-detail/cbm-trades-archives) and [CCIL](https://www.ccilindia.com/) benchmark data. It runs within-ISIN next-observation price mark-outs and a date-grouped peer backtest across three ISINs, with peer history available before each target date. The benchmark file records actual/interpolated curve sources; the evaluator uses a flat curve from each supplied benchmark tenor.
 
 Alternatives: `docker run` via `make docker-run`, or `python -m src.eval.run`.
 
