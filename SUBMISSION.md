@@ -18,7 +18,7 @@ The caller supplies a bond, comparable bond records, trade history, valuation da
 
 ## 3. User interface
 
-The FastAPI interface is optional. The primary interface is the Python valuation API and the one-command offline evaluation (`make run`).
+The FastAPI interface is optional. Run the UI with `python -m uvicorn src.app:app --host 127.0.0.1 --port 8000`; run evaluation with `python -m src.eval.run`.
 
 ## 4. Architecture and technical approach
 

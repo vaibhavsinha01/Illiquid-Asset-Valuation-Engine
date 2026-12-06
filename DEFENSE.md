@@ -28,4 +28,4 @@ Nearest-neighbor ranking is interpretable and keeps issuer hierarchy explicit. C
 
 ## Freeze checklist
 
-Candidate and repository fields are filled in `SUBMISSION.md`. The listed SHA is provisional per the candidate; confirm it matches the final pushed commit before submitting. Run `make test` and `make run`, inspect `outputs/benchmarks.json`, then submit that exact commit SHA to the coordinator.
+Candidate and repository fields are filled in `SUBMISSION.md`. Run `python -m pytest -q tests/` and `python -m src.eval.run`, inspect `outputs/benchmarks.json`, then submit the target commit SHA to the coordinator.

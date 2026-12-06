@@ -19,22 +19,28 @@ flowchart LR
   BT --> EVAL
 ```
 
-## One-command evaluation
+## Install and evaluate
 
 ```bash
-make run
+python -m pip install -r requirements.txt
+python -m src.eval.run
 ```
 
-Writes `outputs/benchmarks.json` with date-grouped train/calibration/test partitions across ten seeds, baseline and peer MAE, pooled and per-seed conformal coverage/interval scores, fresh/stale/cold-start coverage, and cold-start/sparse matching results. Direct Python evaluation completed in 34 seconds in the current environment.
+Writes `outputs/benchmarks.json` with ten-seed synthetic results and the combined three-ISIN market validation.
 
 The report also validates `src/data_pipeline/data/combined_bonds_with_benchmark_clean.csv`, combining the user-provided [NSE corporate-bond trade data](https://www.nseindia.com/report-detail/cbm-trades-archives) and [CCIL](https://www.ccilindia.com/) benchmark data. It runs within-ISIN next-observation price mark-outs and a date-grouped peer backtest across three ISINs, with peer history available before each target date. The benchmark file records actual/interpolated curve sources; the evaluator uses a flat curve from each supplied benchmark tenor.
 
-Alternatives: `docker run` via `make docker-run`, or `python -m src.eval.run`.
+Optional container run:
+
+```bash
+docker build -t yubi-illiquid .
+docker run --rm yubi-illiquid
+```
 
 ## Tests
 
 ```bash
-make test
+python -m pytest -q tests/
 ```
 
 Invariants include monotone staleness widening, +300bps shock, tenor beyond curve, cold-start offline, sparse fundamentals, and matching when candidates have no trades.
@@ -42,7 +48,7 @@ Invariants include monotone staleness widening, +300bps shock, tenor beyond curv
 ## Web UI (optional)
 
 ```bash
-make web
+python -m uvicorn src.app:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 ## Problem framing
