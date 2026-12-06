@@ -25,7 +25,7 @@ flowchart LR
 make run
 ```
 
-Writes `outputs/benchmarks.json` with the chronological calibration/test split, baseline and peer MAE, conformal coverage/interval score, and cold-start/sparse matching results. The run is designed to finish in under 3 minutes.
+Writes `outputs/benchmarks.json` with date-grouped train/calibration/test partitions across five seeds, baseline and peer MAE, conformal coverage/interval score, coverage by fresh/stale/cold-start group, and cold-start/sparse matching results. The run is designed to finish in under 3 minutes.
 
 Alternatives: `docker run` via `make docker-run`, or `python -m src.eval.run`.
 

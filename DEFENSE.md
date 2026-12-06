@@ -10,7 +10,7 @@ The target can have no own trades and incomplete fundamentals. Candidate ranking
 
 ## Calibration evidence
 
-Verified 2026-12-06 on Python 3.13: 180 total events (87 calibration, 90 scored test), peer MAE 84.25 bps vs baseline 191.44 bps, nominal 90% coverage 85.56%, mean width 375.98 bps, Winkler score 494.38 bps; cold-start returned success with five peers. The 90% interval undercovers on this synthetic holdout, so do not present it as calibrated to live markets. Synthetic seed 42; 24 regular bonds plus one cold-start bond; 120-day horizon.
+Verified 2026-12-06 on Python 3.13 across five synthetic seeds: mean peer MAE 122.18 bps (seed SD 8.39), baseline MAE 153.08 bps (SD 30.68), mean nominal 90% coverage 91.64% (SD 4.11 points; per-seed range 86.75%–97.75%). Seed 42 test coverage was 88.16% (n=76), width 488.15 bps, Winkler 626.19 bps; fresh/stale coverage was 87.18%/89.19%. Cold-start valuation succeeded with five peers. Coverage varies across seeds; synthetic results do not establish live-market calibration.
 
 ## Invariant suite
 

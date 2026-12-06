@@ -1,5 +1,5 @@
 """Invariant / edge-case tests for Problem 2 valuation engine."""
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pytest
@@ -9,6 +9,7 @@ from src.financial_utils.cash_flow_discounting import Bond, bond_price
 from src.financial_utils.zero_curve import ZeroCurve
 from src.matching_engine.engine import BondMatchingEngine, MatchConfig
 from src.valuation.engine import ValuationEngine
+from src.valuation.backtest import _partition_by_date
 from src.valuation.uncertainty import staleness_multiplier
 
 
@@ -58,3 +59,14 @@ def test_matching_without_candidate_trades_is_safe():
     r = m.find_comparable_bonds(target, bonds[1:], [], meta["asof"], top_k=3)
     assert r["status"] in ("success", "insufficient_comparables")
     assert all(x["latest_trade"] is None for x in r["matches"])
+
+
+def test_backtest_partitions_keep_dates_disjoint():
+    start = date(2026, 1, 1)
+    events = [{"date": start + timedelta(days=i), "bond_id": str(j)}
+              for i in range(12) for j in range(2)]
+    train, calibration, test = _partition_by_date(events, 0.5, 0.25)
+    dates = [{e["date"] for e in group} for group in (train, calibration, test)]
+    assert dates[0].isdisjoint(dates[1]) and dates[1].isdisjoint(dates[2])
+    assert dates[0].isdisjoint(dates[2])
+    assert len(train) + len(calibration) + len(test) == len(events)

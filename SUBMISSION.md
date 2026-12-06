@@ -1,9 +1,12 @@
 # Problem 2 — Illiquid Asset Valuation & Uncertainty Calibration
 
-**Candidate:** [Full name]  
-**Institution / roll identifier:** [College | roll number]  
-**Repository:** [GitHub URL]  
-**Target commit:** [Final 7–40 character SHA, created before the deadline]
+**Candidate:** Vaibhav Raj Sinha
+
+**Institution / roll identifier:** [College name] | 23BDS1026
+
+**Repository:** https://github.com/vaibhavsinha01/Illiquid-Asset-Valuation-Engine
+
+**Target commit:** [Add the final 7–40 character SHA after committing/pushing]
 
 ## 1. Problem definition
 
@@ -19,15 +22,15 @@ The FastAPI interface is optional. The primary interface is the Python valuation
 
 ## 4. Architecture and technical approach
 
-`src/matching_engine` filters and ranks peers. `src/valuation` converts prices to spreads, estimates peer spread and uncertainty, and prices cash flows against a zero curve. `src/valuation/backtest.py` fits ridge feature adjustments and conformal interval multipliers from an earlier chronological partition, then reports later out-of-sample MAE, coverage, width, and interval score. `src/data_pipeline/synthetic.py` creates repeatable liquid, stale, and cold-start records. `src/eval/run.py` writes machine-readable results to `outputs/benchmarks.json`. Monte Carlo and tree models remain optional stress modules, not the primary estimate.
+`src/matching_engine` filters and ranks peers. `src/valuation` converts prices to spreads, estimates peer spread and uncertainty, and prices cash flows against a zero curve. `src/valuation/backtest.py` fits ridge adjustments on an earlier training partition, fits conformal multipliers on a later calibration partition, then reports on a final date-grouped test partition. `src/data_pipeline/synthetic.py` creates repeatable liquid, stale, and cold-start records. `src/eval/run.py` repeats evaluation over five synthetic seeds and writes results to `outputs/benchmarks.json`. Monte Carlo and tree models remain optional stress modules, not the primary estimate.
 
 ## 5. Invariants and edge conditions
 
-Tests cover a +300 bps spread shock lowering price, curve extrapolation beyond the final tenor, monotone staleness widening, offline cold-start valuation, sparse fundamentals, and matching with no candidate trades. The matcher rejects unknown/mismatched currency and incompatible structures. Walk-forward event construction uses only observations available before each target trade. Floating-rate pricing is explicitly unsupported.
+Tests cover a +300 bps spread shock lowering price, curve extrapolation beyond the final tenor, monotone staleness widening, offline cold-start valuation, sparse fundamentals, matching with no candidate trades, and date-disjoint train/calibration/test partitions. The matcher rejects unknown/mismatched currency and incompatible structures. Event construction uses only observations available before each target trade. Floating-rate pricing is explicitly unsupported.
 
 ## 6. Empirical results
 
-Verified with Python 3.13 on 2026-12-06: 180 events (87 calibration, 90 scored test events), peer MAE 84.25 bps versus baseline MAE 191.44 bps; nominal 90% interval coverage 85.56%, mean width 375.98 bps, Winkler score 494.38 bps; cold-start status `success` with five comparables and 2.0 widening. Environment: deterministic synthetic seed 42; 24 regular bonds plus one cold-start bond; 120-day synthetic horizon. Coverage is below nominal on this chronological holdout; repeated/market-representative validation is needed before claiming calibrated live-market coverage. Results are synthetic, not evidence of live-market performance.
+Verified 2026-12-06 with five deterministic seeds. Mean peer MAE was 122.18 bps (seed standard deviation 8.39), versus baseline MAE 153.08 bps (30.68). Mean nominal 90% coverage was 91.64% (seed standard deviation 4.11 percentage points; per-seed range 86.75%–97.75%). Seed 42 final test: 76 events, coverage 88.16%, mean width 488.15 bps, Winkler score 626.19 bps. On that seed, fresh-peer coverage was 87.18% (n=39) and stale-peer coverage was 89.19% (n=37). Cold-start valuation succeeded with five comparables and 2.0 widening. Each seed uses date-grouped training, calibration, and test periods. Coverage varies by seed and is synthetic, not evidence of live-market calibration.
 
 ## 7. Trade-offs and limits
 

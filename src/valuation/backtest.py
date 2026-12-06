@@ -90,22 +90,38 @@ def _scores(events, betas, cfg):
     return out
 
 
-def evaluate(events, cfg: Optional[ValuationConfig] = None, calib_frac: float = 0.5,
+def _partition_by_date(events, train_frac: float, calib_frac: float):
+    dates = sorted({e["date"] for e in events})
+    if not 0 < train_frac < 1 or not 0 < calib_frac < 1 or train_frac + calib_frac >= 1:
+        raise ValueError("train_frac and calib_frac must be positive and sum to less than one")
+    n_train = int(len(dates) * train_frac)
+    n_cal = int(len(dates) * calib_frac)
+    if n_train < 1 or n_cal < 1 or n_train + n_cal >= len(dates):
+        raise ValueError("not enough distinct event dates for train/calibration/test partitions")
+    train_end, cal_end = dates[n_train - 1], dates[n_train + n_cal - 1]
+    train = [e for e in events if e["date"] <= train_end]
+    cal = [e for e in events if train_end < e["date"] <= cal_end]
+    test = [e for e in events if e["date"] > cal_end]
+    return train, cal, test
+
+
+def evaluate(events, cfg: Optional[ValuationConfig] = None, train_frac: float = 0.5,
+             calib_frac: float = 0.25,
              levels=LEVELS, adjust: bool = True, alpha: float = 1.0) -> dict:
-    """Chronological split: calibrate betas and conformal multipliers on the earlier part,
-    report out-of-sample accuracy and interval coverage on the later part."""
+    """Date-grouped train/calibration/test split with no shared event dates."""
     cfg = cfg or ValuationConfig()
     events = sorted(events, key=lambda e: (e["date"], e["bond_id"]))
-    k = int(len(events) * calib_frac)
-    cal, test = events[:k], events[k:]
-    betas = fit_event_betas(cal, alpha) if adjust else None
+    train, cal, test = _partition_by_date(events, train_frac, calib_frac)
+    betas = fit_event_betas(train, alpha) if adjust else None
     def widen(e):
         return staleness_multiplier(e.get("mean_comp_age_days"), e.get("cold_start", False))
 
     cal_s = [abs(e["truth"] - est["spread"]) / (est["sigma"] * widen(e))
              for e, est in _scores(cal, betas, cfg)]
     scored = _scores(test, betas, cfg)
-    rep = {"n_calibration": len(cal_s), "n_test": len(scored), "betas": None if betas is None else betas.tolist()}
+    rep = {"n_train_events": len(train), "n_calibration": len(cal_s), "n_test": len(scored),
+           "train_end": train[-1]["date"].isoformat(), "calibration_end": cal[-1]["date"].isoformat(),
+           "test_start": test[0]["date"].isoformat(), "betas": None if betas is None else betas.tolist()}
     if not scored:
         return {**rep, "status": "insufficient_events"}
     err = np.array([abs(e["truth"] - est["spread"]) for e, est in scored]) * 1e4
@@ -124,6 +140,16 @@ def evaluate(events, cfg: Optional[ValuationConfig] = None, calib_frac: float = 
         a = 1 - lv
         rep["levels"][lv] = {"coverage": float(np.mean(err <= hw)), "mean_width_bps": float(2 * hw.mean()),
                              "interval_score_bps": float(np.mean(2 * hw + (2 / a) * np.maximum(miss, 0)))}
+        if lv == 0.9:
+            strata = {"cold_start": [], "stale": [], "fresh": []}
+            for (e, _), error, width in zip(scored, err, hw):
+                group = "cold_start" if e.get("cold_start") else \
+                        "stale" if (e.get("mean_comp_age_days") or 0) > 30 else "fresh"
+                strata[group].append((error, width))
+            rep["coverage_by_group"] = {
+                name: {"n": len(rows), "coverage": float(np.mean([x <= w for x, w in rows]))}
+                for name, rows in strata.items() if rows
+            }
     logger.info("backtest: %s", {k: v for k, v in rep.items() if k != "levels"})
     return rep
 

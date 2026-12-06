@@ -38,10 +38,11 @@ def make_universe(n_bonds: int = 24, days: int = 120, seed: int = 42,
             "maturity_date": mat.isoformat(), "issue_date": (asof - timedelta(days=400)).isoformat(),
             "modified_duration": max(ttm * 0.85, 0.5),
         })
-        # liquid vs stale: first 2/3 trade often; last 1/3 sparse/stale
+        # liquid vs stale: first 2/3 trade often; last 1/3 only trade >90 days ago
         n_tr = int(rng.integers(8, 20)) if i < (2 * n_bonds) // 3 else int(rng.integers(0, 3))
         for _ in range(n_tr):
-            age = int(rng.integers(1, days if i < (2 * n_bonds) // 3 else max(days, 100)))
+            age = int(rng.integers(1, days) if i < (2 * n_bonds) // 3
+                       else rng.integers(91, max(days, 100)))
             td = asof - timedelta(days=age)
             spread = 0.008 + 0.002 * (RATINGS.index(rating)) + float(rng.normal(0, 0.0015))
             px = 100 * np.exp(-(curve.zero_rate(ttm) + spread) * ttm) + float(rng.normal(0, 0.15))
