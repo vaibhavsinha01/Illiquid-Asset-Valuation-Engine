@@ -10,6 +10,7 @@ from src.financial_utils.cash_flow_discounting import Bond, bond_price
 from src.financial_utils.ytm_spreads import calculate_ytm, calculate_z_spread
 from src.matching_engine.engine import (BondMatchingEngine, MatchConfig, _date,
                                         _structure_class, extract_features)
+from src.valuation.uncertainty import staleness_multiplier
 
 DELTA_FEATURES = ("rating", "duration", "secured")
 
@@ -70,6 +71,9 @@ def comparable_spreads(target_feats, matches, hist_feats, curve, cfg, warnings) 
     comps = []
     for m in matches:
         lt = m["latest_trade"]
+        if not lt:
+            warnings.append(f"{m['bond_id']}: no trade history; usable for ranking only")
+            continue
         d = _date(lt["date"])
         s = trade_spread(hist_feats[m["bond_id"]], lt, d, curve, cfg)
         if s is None:
@@ -166,21 +170,33 @@ class ValuationEngine:
         s, half = est["spread"], q * est["sigma"]
         curve = curve_at(self.curve, vdate)
         price = lambda sp: bond_price(bond, curve, sp)
-        peer_px, dcf_px = price(s), price(0.0)
+        peer_px, dcf_px = price(s), price(0.0)  # peer + DCF; core formulas unchanged
         w = blend_weights(est["n_eff"], est["sigma"] * 1e4, len(comps), cfg.min_comparables)
-        blended = w["peer"] * peer_px + w["dcf"] * dcf_px
         try:
-            ytm = calculate_ytm(bond, blended) * 100
+            ytm = calculate_ytm(bond, peer_px) * 100
         except ValueError:
             ytm = None
+        # cold-start / staleness: widen bands only (point estimate math stays locked)
+        ages = [c["age_days"] for c in comps]
+        mean_age = float(np.mean(ages)) if ages else None
+        rows_tr = trade_history.to_dict("records") if hasattr(trade_history, "to_dict") else (trade_history or [])
+        tid = str(t.get("bond_id"))
+        cold = not any(
+            str(tr.get("bond_id")) == tid and (d := _date(tr.get("trade_date"))) is not None and d <= vdate
+            for tr in rows_tr
+        )
+        stale_m = staleness_multiplier(mean_age, cold_start=cold)
+        half_w = half * stale_m
         out.update({
             "status": "success",
-            "point": {"spread_bps": s * 1e4, "price": blended, "peer_price": peer_px,
-                      "dcf_price": dcf_px, "ytm_pct": ytm},
-            "blend": w,
-            "interval": {"spread_bps": [(s - half) * 1e4, (s + half) * 1e4],
-                         "price": [price(s + half), price(s - half)],
-                         "calibrated": calibrated, "multiplier": q},
+            "point": {"spread_bps": s * 1e4, "price": peer_px, "ytm_pct": ytm},
+            "blend": {**w, "peer_price": peer_px, "dcf_price": dcf_px,
+                      "blended_price": w["peer"] * peer_px + w["dcf"] * dcf_px},
+            "interval": {"spread_bps": [(s - half_w) * 1e4, (s + half_w) * 1e4],
+                         "price": [price(s + half_w), price(s - half_w)],
+                         "calibrated": calibrated, "multiplier": q,
+                         "staleness_multiplier": stale_m, "mean_comp_age_days": mean_age,
+                         "cold_start": cold},
             "uncertainty": {"sigma_bps": est["sigma"] * 1e4, "n_eff": est["n_eff"],
                             "components_bps": {k: v * 1e4 for k, v in est["sigma_components"].items()}},
             "stress": {f"{b:+d}bps": bond_price(bond, curve.parallel_shift(b / 1e4), s)
@@ -191,4 +207,6 @@ class ValuationEngine:
         })
         if not calibrated:
             out["warnings"].append("interval uses a normal quantile, not conformal calibration")
+        if cold:
+            out["warnings"].append("cold-start target: interval widened; no own trade history")
         return out

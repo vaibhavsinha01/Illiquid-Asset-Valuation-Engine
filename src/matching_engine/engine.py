@@ -345,13 +345,13 @@ class BondMatchingEngine:
 
         scored.sort(key=lambda s: s[:4])  # hierarchy level, distance, reliability, id (deterministic)
         for _, dist, _, _, c, level, dists, cov, ctr, liq in scored[:top_k]:
-            lt = ctr[0]
+            lt = ctr[0] if ctr else None
             result["matches"].append({
                 "bond_id": c["bond_id"], "isin": c["isin"], "matching_level": level,
                 "structural_similarity": round(100 * (1 - dist), 2),
                 "weighted_distance": round(dist, 4), "feature_coverage": round(cov, 4),
                 "trade_reliability": liq["trade_reliability"],
-                "latest_trade": {**lt, "date": lt["date"].isoformat()},
+                "latest_trade": ({**lt, "date": lt["date"].isoformat()} if lt else None),
                 "liquidity": liq,
                 "feature_distances": {k: (None if v is None else round(v, 4)) for k, v in dists.items()},
                 "explanation": explain(t, c, dists, cov, ctr, cfg),

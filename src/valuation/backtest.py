@@ -8,6 +8,7 @@ from src.matching_engine.engine import BondMatchingEngine, MatchConfig, _date, e
 from src.utils.logger import get_logger
 from src.valuation.engine import (ValuationConfig, comparable_spreads, conformal_quantile,
                                   estimate, fit_betas, trade_spread)
+from src.valuation.uncertainty import staleness_multiplier
 
 logger = get_logger(__name__)
 LEVELS = (0.5, 0.8, 0.9, 0.95)
@@ -44,7 +45,10 @@ def build_events(bonds, trades, curve, match_cfg: Optional[MatchConfig] = None,
         hist = {f["bond_id"]: f for f in (extract_features(b, v) for b in pool)}
         comps = comparable_spreads(tf, m["matches"], hist, curve, cfg, [])
         events.append({"date": d, "bond_id": bid, "truth": truth, "comps": comps,
-                       "baseline": _baseline(tf, pool, trows, v, curve, cfg)})
+                       "baseline": _baseline(tf, pool, trows, v, curve, cfg),
+                       "mean_comp_age_days": float(np.mean([c["age_days"] for c in comps])) if comps else None,
+                       "cold_start": not any(str(x["bond_id"]) == str(bid) and _date(x["trade_date"]) <= v
+                                             for x in trows if _date(x.get("trade_date")) is not None)})
         if max_events and len(events) >= max_events:
             break
     return events
@@ -95,7 +99,11 @@ def evaluate(events, cfg: Optional[ValuationConfig] = None, calib_frac: float = 
     k = int(len(events) * calib_frac)
     cal, test = events[:k], events[k:]
     betas = fit_event_betas(cal, alpha) if adjust else None
-    cal_s = [abs(e["truth"] - est["spread"]) / est["sigma"] for e, est in _scores(cal, betas, cfg)]
+    def widen(e):
+        return staleness_multiplier(e.get("mean_comp_age_days"), e.get("cold_start", False))
+
+    cal_s = [abs(e["truth"] - est["spread"]) / (est["sigma"] * widen(e))
+             for e, est in _scores(cal, betas, cfg)]
     scored = _scores(test, betas, cfg)
     rep = {"n_calibration": len(cal_s), "n_test": len(scored), "betas": None if betas is None else betas.tolist()}
     if not scored:
@@ -111,7 +119,7 @@ def evaluate(events, cfg: Optional[ValuationConfig] = None, calib_frac: float = 
             rep["levels"][lv] = None
             continue
         rep["qhat"][lv] = q
-        hw = np.array([q * est["sigma"] for _, est in scored]) * 1e4
+        hw = np.array([q * est["sigma"] * widen(e) for e, est in scored]) * 1e4
         miss = err - hw
         a = 1 - lv
         rep["levels"][lv] = {"coverage": float(np.mean(err <= hw)), "mean_width_bps": float(2 * hw.mean()),
